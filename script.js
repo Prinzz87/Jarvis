@@ -24,6 +24,13 @@ const NASTAVITVE = {
   jezik: "en-GB",     // britanska angleščina
 };
 
+// Navodila za Clauda: kakšen značaj ima Jarvis, ko se pogovarja.
+// Claude dobi ta opis pred vsakim vprašanjem. Spremeni ga po svoje!
+const ZNACAJ = `You are JARVIS, a calm, witty British butler-style assistant.
+Address the user as "sir". Answer in at most 3 short sentences, in plain spoken
+English with no lists, no markdown and no emoji, because your answer is read aloud.
+The user is a design engineer who models die-casting tools in PTC Creo.`;
+
 // Tvoje hitre povezave. Dodaj ali zbriši vrstico po želji.
 const POVEZAVE = [
   ["Google", "https://www.google.com"],
@@ -478,10 +485,70 @@ if ("speechSynthesis" in window) {
   speechSynthesis.addEventListener("voiceschanged", izberiGlas); // glasovi se naložijo z zamikom
 }
 
-// Asistent odgovori: napiše pod radar in izgovori na glas
-function odgovori(besedilo) {
+// ----------------------------------------------------------------
+// POVEZAVA S CLAUDOM
+// Ko stran odpreš v Claudu (kot artifact), dobi tri sposobnosti,
+// ki tečejo na tvoji naročnini, brez API ključa:
+//   claudeMozgani = pogovor s Claudom (sample)
+//   claudeGlas    = Claudov glas, ki prebere odgovor (tts)
+//   claudeNarek   = mikrofon, ki tvoj govor spremeni v besedilo (dictation)
+// Na GitHub Pages teh ni (vrednost ostane null), zato Jarvis tam
+// uporabi brskalnikov glas in mikrofon, kot prej.
+// ----------------------------------------------------------------
+let claudeMozgani = null;
+let claudeGlas = null;
+let claudeNarek = null;
+const pogovor = []; // zgodovina pogovora, da si Claude zapomni prejšnja vprašanja
+
+if (window.claude && window.claude.use) {
+  window.claude.use("sample").then((s) => {
+    claudeMozgani = s;
+    if (s) odgovori(`Systems online, ${S()}. I am now connected to Claude. Ask me anything.`, true);
+  });
+  window.claude.use("tts").then((t) => { claudeGlas = t; });
+  window.claude.use("dictation").then((d) => { claudeNarek = d; if (d) pripraviNarek(d); });
+}
+
+// Vprašanje, ki ga Jarvis ne pozna kot ukaz, pošljemo Claudu
+async function vprasajClauda(vprasanje) {
+  pogovor.push({ role: "user", content: vprasanje });
+  // Claude si ne zapomni ničesar sam, zato mu vsakič pošljemo:
+  // značaj + trenutne podatke + zadnjih 10 sporočil pogovora
+  const podatki = `Context: local time ${$("mala-ura").textContent}, city ${NASTAVITVE.kraj}` +
+    (zadnjeVreme ? `, weather ${zadnjeVreme.temp} °C ${zadnjeVreme.opis}` : "") + ".";
+  const sporocila = pogovor.slice(-10).map((m, i, vsa) =>
+    i === vsa.length - 1 ? { role: "user", content: `${ZNACAJ}\n${podatki}\n\nUser: ${m.content}` } : m);
+  if (sporocila[0].role === "assistant") sporocila.shift(); // pogovor se mora začeti z vprašanjem
+
+  $("odgovor").textContent = "Thinking …";
+  $("radar-stanje").textContent = "AI";
+  try {
+    const rezultat = await claudeMozgani(sporocila, {
+      cache: false,
+      onText: ({ text }) => { $("odgovor").textContent = text; }, // odgovor se izpisuje sproti
+    });
+    pogovor.push({ role: "assistant", content: rezultat.text });
+    odgovori(rezultat.text);
+  } catch (napaka) {
+    pogovor.pop(); // vprašanje ni dobilo odgovora, zato ga odstranimo
+    if (napaka && napaka.code === "rate_limited") odgovori(`I need a short pause, ${S()}. Please try again in a minute.`);
+    else odgovori(`I could not reach Claude just now, ${S()}.`);
+  } finally {
+    $("radar-stanje").textContent = "ON";
+  }
+}
+
+// Asistent odgovori: napiše pod radar in izgovori na glas.
+// tiho = true pomeni samo napiši, ne govori (npr. ob nalaganju strani).
+function odgovori(besedilo, tiho) {
   $("odgovor").textContent = besedilo;
   if (window.nevronskiIzbruh) nevronskiIzbruh(); // nevronska mreža zasveti (neural.js)
+  if (tiho) return;
+  if (claudeGlas) {
+    // Claudov glas; če ne gre, uporabimo brskalnikov glas spodaj
+    claudeGlas.speak(besedilo, { voice: "rounded", language: "en" }).catch(() => {});
+    return;
+  }
   try {
     if ("speechSynthesis" in window) {
       const govor = new SpeechSynthesisUtterance(besedilo);
@@ -544,7 +611,8 @@ const UKAZI = [
   },
   {
     besede: ["help", "commands"],
-    naredi: () => odgovori("Available commands: hello, time, date, weather, status, notes, fullscreen and help."),
+    naredi: () => odgovori("Available commands: hello, time, date, weather, status, notes, fullscreen and help." +
+      (claudeMozgani ? " Anything else, just ask me in a full sentence." : "")),
   },
 ];
 
@@ -554,11 +622,16 @@ function izvediUkaz(besedilo) {
   steviloUkazov++;
 
   // Razbij ukaz na posamezne besede in poišči ukaz, ki se ujema
-  const besede = ukaz.split(/[^a-z]+/);
+  const besede = ukaz.split(/[^a-z]+/).filter(Boolean);
+
+  // Daljši stavek (več kot 4 besede) je vprašanje za Clauda, če je povezan
+  if (claudeMozgani && besede.length > 4) { vprasajClauda(besedilo.trim()); return; }
+
   const ujema = (b) => besede.some((w) => w === b || (b.length > 3 && w.startsWith(b)));
   const najden = UKAZI.find((u) => u.besede.some(ujema));
 
   if (najden) najden.naredi();
+  else if (claudeMozgani) vprasajClauda(besedilo.trim()); // neznan ukaz: vprašaj Clauda
   else odgovori(`I'm not familiar with that command, ${S()}. Say help for a list.`);
 }
 
@@ -580,7 +653,39 @@ function celZaslon() {
 // Glasovni ukazi (mikrofon). Deluje v Chrome in Edge, ko stran odpreš neposredno.
 const Prepoznava = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+// Claudov narek: med poslušanjem zbiramo izgovorjene stavke,
+// ko se poslušanje konča, celotno besedilo pošljemo kot ukaz.
+let narekBesedilo = "";
+let narekPoslusa = false;
+
+function pripraviNarek(d) {
+  const gumb = () => document.querySelector('[data-ukaz="VOICE"]');
+  d.onPartial(({ text }) => { $("odgovor").textContent = (narekBesedilo + " " + text).trim() + " …"; });
+  d.onFinal(({ text }) => { narekBesedilo = (narekBesedilo + " " + text).trim(); });
+  d.onState(({ state }) => {
+    narekPoslusa = state === "listening";
+    if (gumb()) gumb().classList.toggle("aktiven", narekPoslusa);
+    $("radar-stanje").textContent = narekPoslusa ? "REC" : "ON";
+    if (!narekPoslusa && narekBesedilo) { // poslušanje končano: izvedi, kar si rekel
+      const besedilo = narekBesedilo;
+      narekBesedilo = "";
+      izvediUkaz(besedilo);
+    }
+  });
+}
+
 function poslusaj(gumb) {
+  if (claudeNarek) {
+    // Drugi klik na gumb Voice ustavi poslušanje
+    if (narekPoslusa) { claudeNarek.stop().catch(() => {}); return; }
+    if (claudeGlas) claudeGlas.stop(); // Jarvis utihne, ko začneš govoriti
+    narekBesedilo = "";
+    $("odgovor").textContent = "Listening … press Voice again when you are done.";
+    claudeNarek.start().catch((napaka) => {
+      if (napaka && napaka.code === "not_granted") odgovori(`The microphone is switched off for me, ${S()}. Please type instead.`);
+    });
+    return;
+  }
   if (!Prepoznava) {
     odgovori("Voice commands are not supported in this browser. Try Chrome or Edge.");
     return;
