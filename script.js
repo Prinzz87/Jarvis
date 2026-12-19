@@ -26,6 +26,8 @@ const NASTAVITVE = {
   // ali "brskalnik" (vgrajeni glas Windows, npr. Microsoft Ryan).
   // Vse preposlušaš z ukazom: voices
   glas: "airy",
+  // Glas na netu (GitHub Pages), kjer Claudovih glasov ni: "zenski" ali "moski"
+  glasNaNetu: "zenski",
 };
 
 // Navodila za Clauda: kakšen značaj ima Jarvis, ko se pogovarja.
@@ -464,7 +466,14 @@ $("projekt-napredek").addEventListener("input", posodobiProjekt);
 // Brskalnik ima več vgrajenih glasov. Poiščemo britanski moški glas,
 // ki najbolj spominja na umirjenega butlerja.
 // Vrstni red = prednost (prvi, ki ga najdemo, zmaga).
-const ZELENI_GLASOVI = [
+const ZELENI_GLASOVI = NASTAVITVE.glasNaNetu === "zenski" ? [
+  "Microsoft Sonia",         // Windows / Edge (naravni britanski ženski glas)
+  "Microsoft Libby",         // Windows / Edge
+  "Microsoft Hazel",         // Windows
+  "Google UK English Female",// Chrome
+  "Microsoft Zira",          // Windows (ameriški)
+  "Serena",                  // Mac / iPhone
+] : [
   "Microsoft Ryan",          // Windows / Edge (naravni glas, zelo dober)
   "Microsoft Thomas",        // Windows / Edge
   "Google UK English Male",  // Chrome
@@ -570,7 +579,7 @@ function govoriBrskalnik(besedilo) {
       govor.lang = NASTAVITVE.jezik;
       if (izbranGlas) govor.voice = izbranGlas;
       govor.rate = 1.05;  // hitrost: malo hitreje od običajnega
-      govor.pitch = 0.9;  // višina: malo nižje, bolj umirjeno
+      govor.pitch = NASTAVITVE.glasNaNetu === "zenski" ? 1 : 0.9; // moški glas malo nižje
       speechSynthesis.cancel();
       speechSynthesis.speak(govor);
     }
