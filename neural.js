@@ -20,6 +20,7 @@ const PLASTI = [
   ["L3 (Memory)", 24],
   ["L4 (Logic)", 20],
   ["L5 (Output)", 10],
+  ["L6 (Voice)", 8],
 ];
 
 // Barve povezav: rdeča, roza, oranžna, bela, vijolična (R, G, B)
@@ -29,6 +30,7 @@ const BARVE = [
   [255, 170, 110],
   [255, 230, 238],
   [178, 92, 255],
+  [60, 160, 255],
 ];
 
 const POVEZAV_MED_PLASTMA = 110; // koliko krivulj je med dvema sosednjima plastema
