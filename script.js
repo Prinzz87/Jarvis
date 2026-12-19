@@ -501,6 +501,7 @@ if ("speechSynthesis" in window) {
 // ----------------------------------------------------------------
 let claudeMozgani = null;
 let claudeGlas = null;
+let glasPripravljen = Promise.resolve(null); // obljuba: počakamo, da se Claudov glas naloži
 let claudeNarek = null;
 const pogovor = []; // zgodovina pogovora, da si Claude zapomni prejšnja vprašanja
 
@@ -509,7 +510,7 @@ if (window.claude && window.claude.use) {
     claudeMozgani = s;
     if (s) odgovori(`Systems online, ${S()}. I am now connected to Claude. Ask me anything.`, true);
   });
-  window.claude.use("tts").then((t) => { claudeGlas = t; });
+  glasPripravljen = window.claude.use("tts").then((t) => { claudeGlas = t; return t; });
   window.claude.use("dictation").then((d) => { claudeNarek = d; if (d) pripraviNarek(d); });
 }
 
@@ -548,11 +549,21 @@ function odgovori(besedilo, tiho) {
   $("odgovor").textContent = besedilo;
   if (window.nevronskiIzbruh) nevronskiIzbruh(); // nevronska mreža zasveti (neural.js)
   if (tiho) return;
-  if (claudeGlas && NASTAVITVE.glas !== "brskalnik") {
-    // Claudov glas; jezik vzamemo iz nastavitev ("en-GB" -> "en")
-    claudeGlas.speak(besedilo, { voice: NASTAVITVE.glas, language: NASTAVITVE.jezik.slice(0, 2) }).catch(() => {});
+  if (window.claude && NASTAVITVE.glas !== "brskalnik") {
+    // Smo v Claudu: počakamo, da je Claudov glas pripravljen, in govorimo z njim.
+    // Brskalnikov (moški) glas uporabimo samo, če Claudovega ni.
+    glasPripravljen.then((t) => {
+      if (!t) return govoriBrskalnik(besedilo);
+      // Glas podamo pri vrstici (kot pri ukazu voices), da ga Claude zagotovo upošteva
+      t.speak([{ text: besedilo, voice: NASTAVITVE.glas, language: NASTAVITVE.jezik.slice(0, 2) }]).catch(() => {});
+    });
     return;
   }
+  govoriBrskalnik(besedilo);
+}
+
+// Vgrajeni glas brskalnika (Windows), npr. Microsoft Ryan
+function govoriBrskalnik(besedilo) {
   try {
     if ("speechSynthesis" in window) {
       const govor = new SpeechSynthesisUtterance(besedilo);
