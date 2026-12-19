@@ -19,8 +19,8 @@ const NASTAVITVE = {
   imeAsistenta: "JARVIS",
   nagovor: "Dino",     // kako te asistent nagovarja
   kraj: "Kranj",
-  sirina: 46.05,      // zemljepisna širina kraja
-  dolzina: 14.51,     // zemljepisna dolžina kraja
+  sirina: 46.24,      // zemljepisna širina kraja
+  dolzina: 14.36,     // zemljepisna dolžina kraja
   jezik: "en-GB",     // britanska angleščina (za slovenščino: "sl-SI")
   // Kateri glas bere odgovore v Claudu: "buttery", "airy", "glassy", "rounded"
   // ali "brskalnik" (vgrajeni glas Windows, npr. Microsoft Ryan).
