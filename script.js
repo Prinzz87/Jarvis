@@ -18,7 +18,7 @@
 const NASTAVITVE = {
   imeAsistenta: "JARVIS",
   nagovor: "sir",     // kako te asistent nagovarja
-  kraj: "Kranj",
+  kraj: "Ljubljana",
   sirina: 46.05,      // zemljepisna širina kraja
   dolzina: 14.51,     // zemljepisna dolžina kraja
   jezik: "en-GB",     // britanska angleščina
