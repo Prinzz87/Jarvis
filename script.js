@@ -21,7 +21,11 @@ const NASTAVITVE = {
   kraj: "Ljubljana",
   sirina: 46.05,      // zemljepisna širina kraja
   dolzina: 14.51,     // zemljepisna dolžina kraja
-  jezik: "en-GB",     // britanska angleščina
+  jezik: "en-GB",     // britanska angleščina (za slovenščino: "sl-SI")
+  // Kateri glas bere odgovore v Claudu: "buttery", "airy", "glassy", "rounded"
+  // ali "brskalnik" (vgrajeni glas Windows, npr. Microsoft Ryan).
+  // Vse preposlušaš z ukazom: voices
+  glas: "airy",
 };
 
 // Navodila za Clauda: kakšen značaj ima Jarvis, ko se pogovarja.
@@ -544,9 +548,9 @@ function odgovori(besedilo, tiho) {
   $("odgovor").textContent = besedilo;
   if (window.nevronskiIzbruh) nevronskiIzbruh(); // nevronska mreža zasveti (neural.js)
   if (tiho) return;
-  if (claudeGlas) {
-    // Claudov glas; če ne gre, uporabimo brskalnikov glas spodaj
-    claudeGlas.speak(besedilo, { voice: "rounded", language: "en" }).catch(() => {});
+  if (claudeGlas && NASTAVITVE.glas !== "brskalnik") {
+    // Claudov glas; jezik vzamemo iz nastavitev ("en-GB" -> "en")
+    claudeGlas.speak(besedilo, { voice: NASTAVITVE.glas, language: NASTAVITVE.jezik.slice(0, 2) }).catch(() => {});
     return;
   }
   try {
@@ -610,11 +614,33 @@ const UKAZI = [
     naredi: () => odgovori(`Always a pleasure, ${S()}.`),
   },
   {
+    // Preposlušaj vse glasove, da izbereš svojega (nastavitev glas zgoraj)
+    besede: ["voices", "voice"],
+    naredi: () => preizkusiGlasove(),
+  },
+  {
     besede: ["help", "commands"],
-    naredi: () => odgovori("Available commands: hello, time, date, weather, status, notes, fullscreen and help." +
+    naredi: () => odgovori("Available commands: hello, time, date, weather, status, notes, voices, fullscreen and help." +
       (claudeMozgani ? " Anything else, just ask me in a full sentence." : "")),
   },
 ];
+
+// Vsak Claudov glas se predstavi s svojim imenom, na koncu še brskalnikov glas
+async function preizkusiGlasove() {
+  const imena = ["buttery", "airy", "glassy", "rounded"];
+  if (claudeGlas) {
+    $("odgovor").textContent = "Voices: 1 buttery, 2 airy, 3 glassy, 4 rounded, 5 brskalnik. Pick one in NASTAVITVE.glas.";
+    try {
+      await claudeGlas.speak(imena.map((ime, i) => ({
+        text: `Voice ${i + 1}, ${ime}. Good afternoon, ${S()}.`, voice: ime, language: "en",
+      })));
+    } catch (e) { return; } // poslušanje si prekinil
+  }
+  const shranjen = NASTAVITVE.glas;
+  NASTAVITVE.glas = "brskalnik";
+  odgovori(`Voice 5, the browser voice. Good afternoon, ${S()}.`);
+  NASTAVITVE.glas = shranjen;
+}
 
 function izvediUkaz(besedilo) {
   const ukaz = besedilo.trim().toLowerCase();
