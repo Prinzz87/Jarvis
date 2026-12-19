@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    JARVIS NADZORNA PLOŠČA
+    ----------------------
+    To je glavna datoteka strani. Brskalnik najprej prebere njo.
+    - Izgled (barve, razporeditev, animacije) je v datoteki style.css
+    - Delovanje (ura, vreme, ukazi, radar) je v datoteki script.js
+    Besedilo na strani je v angleščini, komentarji pa v slovenščini.
+  -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jarvis dashboard</title>
+  <meta name="claude:search" content="A futuristic full-screen personal assistant HUD in a sci-fi holographic style. A large animated radar with rotating rings and diagnostic fans sits in the middle, surrounded by a calendar ring, weather ring, system stats, quick links, news, a notepad, a project tracker and a row of round command buttons. Dark blue background with cyan glow, like the holographic computer interfaces seen in superhero films.">
+
+  <!-- Pisavi iz Google Fonts: Orbitron za številke in naslove, Rajdhani za besedilo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ZGORNJE RAVNILO: dnevi v mesecu, današnji je osvetljen (napolni script.js) -->
+  <nav class="ravnilo" id="ravnilo" aria-label="Days of the month"></nav>
+
+  <main class="hud">
+
+    <!-- ================= LEVI STOLPEC ================= -->
+    <aside class="stolpec levo">
+
+      <!-- Koledarski obroč -->
+      <section class="koledar">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="tanek" cx="100" cy="100" r="96"/>
+          <circle class="debel vrti pocasi" cx="100" cy="100" r="86" stroke-dasharray="190 30 60 30"/>
+          <circle class="tanek" cx="100" cy="100" r="70"/>
+          <circle class="napredek" id="dan-lok" cx="100" cy="100" r="77"/>
+        </svg>
+        <div class="znotraj">
+          <p class="mali" id="mesec">December</p>
+          <p class="velika" id="dan-st">18</p>
+          <p class="mali" id="dan-ime">Friday</p>
+        </div>
+      </section>
+      <p class="kotna-ura"><span id="mala-ura">00:00</span><sup id="mala-sek">00</sup></p>
+
+      <!-- Shramba brskalnika -->
+      <section class="plosca">
+        <h2>Storage</h2>
+        <div class="vrstica"><span>Used</span><b id="shramba-upor">n/a</b></div>
+        <div class="trak"><i id="shramba-trak"></i></div>
+        <div class="vrstica"><span>Available</span><b id="shramba-prosto">n/a</b></div>
+      </section>
+
+      <!-- Energija (baterija) in omrežje kot dva obroča -->
+      <section class="dva-obroca">
+        <div class="obroc-mali">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="tanek" cx="60" cy="60" r="56"/>
+            <circle class="napredek" id="energija-lok" cx="60" cy="60" r="48"/>
+            <circle class="crtkan vrti hitro" cx="60" cy="60" r="38"/>
+          </svg>
+          <div class="znotraj"><b id="energija">--</b><span>Energy</span></div>
+        </div>
+        <div class="obroc-mali">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="tanek" cx="60" cy="60" r="56"/>
+            <circle class="debel vrti nazaj" cx="60" cy="60" r="48" stroke-dasharray="40 20"/>
+          </svg>
+          <div class="znotraj"><span>Down</span><b id="mreza-dol">--</b><span>Ping</span><b id="mreza-ping">--</b></div>
+        </div>
+      </section>
+
+      <!-- Seja: čas delovanja itd. -->
+      <section class="plosca">
+        <h2>Session</h2>
+        <div class="vrstica"><span>Uptime</span><b id="cas-dela">0 min</b></div>
+        <div class="vrstica"><span>Network</span><b id="omrezje">Online</b></div>
+        <div class="vrstica"><span>Commands run</span><b id="st-ukazov">0</b></div>
+      </section>
+
+      <!-- Iskanje po Googlu (odpre nov zavihek) -->
+      <form class="iskanje" action="https://www.google.com/search" method="get" target="_blank">
+        <label for="iskanje">Search Google</label>
+        <div><input id="iskanje" name="q" type="search" placeholder="Search ..."><button type="submit" aria-label="Search">›</button></div>
+      </form>
+    </aside>
+
+    <!-- ================= SREDINA: RADAR ================= -->
+    <section class="sredina">
+      <h1 id="ime">JARVIS</h1>
+      <div class="radar-okvir">
+        <!-- Vse črte radarja nariše script.js v ta SVG -->
+        <svg id="radar" viewBox="0 0 1000 720" role="img" aria-label="Animated radar with diagnostics"></svg>
+      </div>
+
+      <!-- Ukazna vrstica pod radarjem -->
+      <div class="ukazna">
+        <p class="odgovor" id="odgovor" aria-live="polite">Systems online. Type a command or press a button below.</p>
+        <form id="ukaz-forma" autocomplete="off">
+          <input id="ukaz" type="text" placeholder="Type a command, e.g. weather" aria-label="Command">
+          <button type="submit">Send</button>
+        </form>
+      </div>
+
+      <!-- Nevronska mreža: animacijo nariše neural.js -->
+      <section class="plosca nevroni">
+        <h2>Neural network</h2>
+        <canvas id="nevroni" aria-label="Animated neural network"></canvas>
+      </section>
+    </section>
+
+    <!-- ================= HITRE POVEZAVE ================= -->
+    <nav class="povezave" aria-label="Quick links">
+      <h2>Links</h2>
+      <ul id="povezave"></ul>
+    </nav>
+
+    <!-- ================= DESNI STOLPEC ================= -->
+    <aside class="stolpec desno">
+
+      <!-- Vremenski obroč -->
+      <section class="vreme">
+        <div>
+          <p class="kraj" id="kraj">Ljubljana</p>
+          <p class="mali" id="opis">Loading ...</p>
+          <p class="mali" id="vreme-vec"></p>
+        </div>
+        <div class="obroc-mali">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="tanek" cx="60" cy="60" r="56"/>
+            <circle class="napredek" id="temp-lok" cx="60" cy="60" r="48"/>
+            <circle class="crtkan vrti pocasi" cx="60" cy="60" r="40"/>
+          </svg>
+          <div class="znotraj"><b class="temp" id="temp">--°</b></div>
+        </div>
+      </section>
+
+      <!-- Sistem: trakovi z odstotki -->
+      <section class="plosca">
+        <h2>System</h2>
+        <div id="sistem"></div>
+      </section>
+
+      <!-- Beležka: shrani se v brskalnik -->
+      <section class="plosca">
+        <h2>Notepad</h2>
+        <textarea id="beleska" rows="5" placeholder="Write a note ..." aria-label="Notepad"></textarea>
+      </section>
+
+      <!-- Novice -->
+      <section class="plosca">
+        <h2>News</h2>
+        <ul class="novice" id="novice"><li>Loading ...</li></ul>
+      </section>
+
+      <!-- Projekt -->
+      <section class="plosca">
+        <h2>Project</h2>
+        <input id="projekt" type="text" placeholder="Your project name" aria-label="Project name">
+        <div class="vrstica"><span>Progress</span><b id="projekt-odst">25%</b></div>
+        <input id="projekt-napredek" type="range" min="0" max="100" value="25" aria-label="Project progress">
+      </section>
+    </aside>
+  </main>
+
+  <!-- ================= SPODNJA VRSTA OKROGLIH GUMBOV (napolni script.js) ================= -->
+  <footer class="gumbi" id="gumbi"></footer>
+
+  <script src="script.js"></script>
+  <script src="neural.js"></script>
+</body>
+</html>
