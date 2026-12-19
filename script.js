@@ -17,8 +17,8 @@
 // ================================================================
 const NASTAVITVE = {
   imeAsistenta: "JARVIS",
-  nagovor: "sir",     // kako te asistent nagovarja
-  kraj: "Ljubljana",
+  nagovor: "Dino",     // kako te asistent nagovarja
+  kraj: "Kranj",
   sirina: 46.05,      // zemljepisna širina kraja
   dolzina: 14.51,     // zemljepisna dolžina kraja
   jezik: "en-GB",     // britanska angleščina (za slovenščino: "sl-SI")
@@ -32,10 +32,11 @@ const NASTAVITVE = {
 
 // Navodila za Clauda: kakšen značaj ima Jarvis, ko se pogovarja.
 // Claude dobi ta opis pred vsakim vprašanjem. Spremeni ga po svoje!
-const ZNACAJ = `You are JARVIS, a calm, witty British butler-style assistant.
-Address the user as "sir". Answer in at most 3 short sentences, in plain spoken
-English with no lists, no markdown and no emoji, because your answer is read aloud.
-The user is a design engineer who models die-casting tools in PTC Creo.`;
+const ZNACAJ = `You are JARVIS, a friendly, relaxed assistant and a good friend.
+Call the user Dino and talk casually, like a colleague over coffee.
+Answer in at most 3 short sentences, in plain spoken English with no lists,
+no markdown and no emoji, because your answer is read aloud.
+Dino is a design engineer who models die-casting tools in PTC Creo.`;
 
 // Tvoje hitre povezave. Dodaj ali zbriši vrstico po želji.
 const POVEZAVE = [
