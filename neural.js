@@ -35,6 +35,13 @@ const BARVE = [
 
 const POVEZAV_MED_PLASTMA = 110; // koliko krivulj je med dvema sosednjima plastema
 
+// HITROSTI (manjša številka = počasneje)
+const HITROST_SIGNALOV = 0.5;  // kako hitro potujejo svetle pike (1 = prvotna hitrost)
+const HITROST_VALOV = 0.35;    // kako hitro se krivulje zvijajo
+const VISINA_VALOV = 32;       // kako močno se krivulje zvijajo (v pikslih)
+const MOC_SIJA = 0.25;         // kako močno zasvetijo krivulje ob signalu (0 = nič)
+const MEHKOST_SIJA = 0.02;     // kako počasi se krivulja posvetli in potemni (manjše = mehkeje)
+
 let stolpci = [];   // { x, y, s, v, ime } za vsako plast (pravokotna plošča)
 let nevroni = [];   // { x, y, plast, st, sij }
 let povezave = [];  // { a, b, barva, zamik, debelina }
@@ -75,7 +82,9 @@ function postavi() {
         a: leva[Math.floor(Math.random() * leva.length)],
         b: desna[Math.floor(Math.random() * desna.length)],
         barva: BARVE[Math.floor(Math.random() * BARVE.length)],
-        zamik: Math.random() * Math.PI * 2,
+        zamik: Math.random() * Math.PI * 2,   // vsaka krivulja začne valovati drugje
+        zamik2: Math.random() * Math.PI * 2,
+        frekvenca: 0.6 + Math.random() * 0.8,  // in valovi s svojo hitrostjo
         debelina: 0.6 + Math.random() * 1.6,
       });
     }
@@ -86,12 +95,16 @@ function postavi() {
 // Vrne vse nevrone v določeni plasti
 function vPlasti(p) { return nevroni.filter((n) => n.plast === p); }
 
-// Kontrolni točki krivulje; "cas" jih rahlo ziblje gor in dol
+// Kontrolni točki krivulje se ves čas mehko premikata, vsaka po svojem
+// sinusnem valu. Zato se krivulja zvezno (brez skokov) zvija kot vrv v vodi.
 function krivulja(pov, cas) {
   const { a, b } = pov;
   const dx = (b.x - a.x) * 0.55;
-  const val = Math.sin(cas / 1800 + pov.zamik) * 18;
-  return [a.x, a.y, a.x + dx, a.y + val, b.x - dx, b.y - val, b.x, b.y];
+  const t = (cas / 1000) * HITROST_VALOV * pov.frekvenca;
+  const val1 = Math.sin(t + pov.zamik) * VISINA_VALOV;
+  const val2 = Math.sin(t * 1.3 + pov.zamik2) * VISINA_VALOV;
+  const nagib = Math.sin(t * 0.7 + pov.zamik2) * dx * 0.25; // malo tudi levo-desno
+  return [a.x, a.y, a.x + dx + nagib, a.y + val1, b.x - dx + nagib, b.y + val2, b.x, b.y];
 }
 
 // Točka na krivulji pri deležu t (0 = začetek, 1 = konec)
@@ -107,8 +120,8 @@ function tockaNaKrivulji(k, t) {
 function sprozi(n, moc = 1) {
   n.sij = 1;
   for (const pov of povezave) {
-    if (pov.a === n && Math.random() < 0.45 * moc) {
-      signali.push({ pov, napredek: 0, hitrost: 0.008 + Math.random() * 0.014 });
+    if (pov.a === n && Math.random() < 0.3 * moc) {
+      signali.push({ pov, napredek: 0, hitrost: (0.008 + Math.random() * 0.014) * HITROST_SIGNALOV });
     }
   }
 }
@@ -137,9 +150,12 @@ function narisi(cas) {
   ctx.globalCompositeOperation = "lighter";
   for (const pov of povezave) {
     const k = krivulja(pov, cas);
-    const sij = Math.max(pov.a.sij, pov.b.sij);
+    // Svetlost krivulje se ne spremeni naenkrat, ampak se ji počasi približuje.
+    // Zato ni utripanja, ampak mehko žarenje.
+    const cilj = Math.max(pov.a.sij, pov.b.sij);
+    pov.svet = (pov.svet || 0) + (cilj - (pov.svet || 0)) * MEHKOST_SIJA;
     const [r, g, b] = pov.barva;
-    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.2 + sij * 0.5})`;
+    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.2 + pov.svet * MOC_SIJA})`;
     ctx.lineWidth = pov.debelina;
     ctx.beginPath();
     ctx.moveTo(k[0], k[1]);
@@ -188,11 +204,11 @@ function narisi(cas) {
       ctx.fillStyle = "rgba(255, 210, 222, 0.4)";
       ctx.fillText(String(n.st), s.x + 4, n.y + 3);
     }
-    n.sij *= 0.965; // ugašanje
+    n.sij *= 1 - 0.035 * HITROST_SIGNALOV; // ugašanje (počasneje, če so signali počasni)
   }
 
   // 5. Vhodni nevroni se občasno sami sprožijo
-  if (Math.random() < 0.08) {
+  if (Math.random() < 0.04 * HITROST_SIGNALOV) {
     const vhod = vPlasti(0);
     sprozi(vhod[Math.floor(Math.random() * vhod.length)]);
   }
